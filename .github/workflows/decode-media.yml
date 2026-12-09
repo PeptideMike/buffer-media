@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "**/*.b64"
+      - "**/*.b64part1"
+      - "**/*.b64part2"
       - ".github/workflows/decode-media.yml"
 
 permissions:
@@ -14,6 +16,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Join split base64 sidecars
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mapfile -d '' parts < <(find . -name '*.b64part1' -print0)
+          for p1 in "${parts[@]}"; do
+            base="${p1%.b64part1}"
+            if [ -f "${base}.b64part2" ]; then
+              cat "$p1" "${base}.b64part2" > "${base}.b64"
+              rm -f "$p1" "${base}.b64part2"
+              git add -- "${base}.b64" "$p1" "${base}.b64part2"
+            else
+              echo "Waiting for ${base}.b64part2"
+            fi
+          done
       - name: Decode base64 media into binary files
         run: |
           set -euo pipefail
